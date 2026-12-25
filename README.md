@@ -1,12 +1,14 @@
 # video-publisher
 
-把同名的视频和封面放进一个目录，自动上传到视频号、抖音和 B 站的网页创作者后台，填好文案并保存草稿。也可以从视频生成脚本直接调用。**没有发布、投稿或定时发布命令。**
+**English** · [简体中文](./README.zh-CN.md)
 
-第一版使用 Playwright 操作创作者网页。已用离线模拟页面测试过三个流程，尚未用真实账号完成端到端保存。平台改版、账号权限、验证码和已有草稿都可能让流程停下。请在同一浏览器配置下的网页后台核对草稿，手机端不一定同步。
+Save a video and its cover as drafts on **WeChat Channels, Douyin, and Bilibili**. Drop matching files into a watched folder or call the CLI from your video generation script. The tool uploads the files, fills in the title and description, and saves a draft on each selected platform. **It never publishes or schedules a post.**
 
-## 快速开始
+This first release uses Playwright to operate each platform’s web editor. All three workflows have been tested with simulated pages. End-to-end saves with real accounts are still unverified. Site changes, account permissions, verification prompts, or existing drafts can interrupt a run. Check drafts in the web editor using the same browser profile. They may not sync to the mobile app.
 
-需要 Node.js 22+ 和桌面版 Google Chrome。首次使用请在有图形界面的电脑上运行。
+## Quick start
+
+Use Node.js 22 or later and Google Chrome on a computer with a graphical desktop.
 
 ```bash
 git clone https://github.com/riemann-chow-product/video-publisher.git
@@ -17,78 +19,82 @@ mkdir -p inbox
 node bin/cli.js watch ./inbox
 ```
 
-1. 执行 `login` 后依次在三个窗口中扫码，确认登录的是要运营的账号。程序看到上传入口后自动关闭窗口并进入下一站。每站最多等待 5 分钟。首次扫码和后续安全验证需要本人完成。
-2. 保持 `watch` 运行。把 `海边日落.mp4` 和 `海边日落.jpg` 放入 `inbox/`。程序每 2 秒扫描一次，文件配齐且连续 10 秒无变化后开始处理。按 Ctrl+C 退出。监听也会处理启动时目录中已有的文件，请使用专用目录。
-3. 另开终端运行 `node bin/cli.js status` 查看记录。建议首次先用一个平台、一条素材核对封面和文案。
+1. Scan the QR code in each browser window and check that you have selected the right account. The CLI waits up to five minutes per platform and closes each window when the upload page is ready. Complete any additional verification yourself.
+2. Leave `watch` running and drop `sunset.mp4` and `sunset.jpg` into `inbox/`. The watcher scans every two seconds and starts processing once both files have been stable for ten seconds. **It also processes pairs already in the folder at startup**, so use a dedicated folder. Press Ctrl+C to stop.
+3. In a second terminal, run `node bin/cli.js status` to check the results. For your first run, try one video on one platform and check the cover and text in the editor.
 
-只用部分平台时，登录和监听都加上相同的 `--platform`，例如 `--platform channels,bilibili`。没有 Chrome 时可以运行 `npx playwright install chromium`，给登录和上传命令加 `--browser chromium`。不同浏览器对视频编码的支持有差异。
+To select a subset of platforms, pass the same `--platform` value to both `login` and `watch`, for example `--platform channels,bilibili`. To use Chromium, run `npx playwright install chromium` and add `--browser chromium` to the login and upload commands. Video codec support varies by browser.
 
-## 接入生成流程
+## Connect your video workflow
 
-已有脚本时，等视频和封面都写完，直接调用一次。两个文件可以使用不同的名字。
+### Run once from a script
+
+Call `draft` after your generator finishes writing both files. The filenames can differ.
 
 ```bash
 node bin/cli.js draft ./out/final.mp4 --cover ./out/cover.png \
-  --title "海边的一段时光" --description "傍晚六点，等到了这片晚霞。" \
+  --title "An evening by the sea" --description "The sky turned pink just after six." \
   --platform channels,douyin,bilibili
 ```
 
-没有脚本时使用目录监听。只扫描指定目录的第一层，忽略隐藏文件、符号链接和子目录。支持 MP4、MOV 视频和 JPG、JPEG、PNG 封面。同一文件名下出现多个视频或多张封面时跳过并提示。请为每条视频用一个新名字，避免新视频配上上一条的封面。
+### Watch a folder
 
-默认标题取视频文件名（不含扩展名），简介留空。监听模式下可先写同名的 `海边日落.json`，然后再放入视频和封面。单次导入时可用 `--metadata ./海边日落.json` 代替文案参数。
+The watcher pairs MP4 or MOV videos with JPG, JPEG, or PNG covers by filename stem. It scans only the top level of the folder and ignores hidden files, symlinks, and subdirectories. If a stem has multiple videos or covers, the watcher warns you and skips the pair. Use a new stem for each video to avoid pairing it with an older cover.
+
+By default, the title is the video filename without the extension and the description is empty. To supply your own text, write a matching `sunset.json` before adding the video and cover. For a one-time upload, use `--metadata ./sunset.json` in place of the title and description flags.
 
 ```json
 {
-  "title": "海边的一段时光",
-  "description": "傍晚六点，等到了这片晚霞。"
+  "title": "An evening by the sea",
+  "description": "The sky turned pink just after six."
 }
 ```
 
-长时间渲染或网络拷贝时，建议先生成 `.part` 文件，关闭文件后再改为最终名称。可用 `watch ./inbox --stable 30` 延长稳定期。程序检查容器结构和图片首尾标识，不做转码或完整解码。视频上传等待时间默认每站 900 秒，可用 `--timeout 1800` 调整。
+For slow renders or network copies, write to temporary files ending in `.part`, then rename them after closing them. Use `watch ./inbox --stable 30` to increase the stability window to 30 seconds. The CLI checks the video container structure and image signatures without decoding or transcoding the files. The default video upload timeout is 900 seconds per platform. Set `--timeout 1800` to allow 30 minutes.
 
-### 先做本地检查
+### Check files locally
 
 ```bash
 node bin/cli.js draft ./out/final.mp4 --cover ./out/cover.png --dry-run
 node bin/cli.js watch ./inbox --dry-run
 ```
 
-`--dry-run` 只校验文件、配对和文案，不打开浏览器、不上传、不写保存记录。去掉此选项后才会真正上传。一次性命令有任一平台失败或待核实就返回非零退出码，其余平台仍然独立执行。
+With `--dry-run`, the CLI checks files, pairing, and metadata locally. It leaves the browser closed, uploads nothing, and writes no draft records. Remove the flag to upload. A one-time run returns a nonzero exit code if any platform fails or has an unconfirmed result. Other platforms still run independently.
 
-## 三个平台的处理方式
+## Platform behavior
 
-| 平台 | 标识 | 文案和封面 | 保存和确认 |
+| Platform | CLI name | Text and cover | Save confirmation |
 | --- | --- | --- | --- |
-| [视频号助手](https://channels.weixin.qq.com/platform/post/create) | `channels` | 标题和简介分行写入描述。遇到适合短标题的 6 至 16 字标题也填短标题。分开的动态封面、主页卡片使用同一张原图。 | 点“保存草稿”，等待“已保存”等新提示。 |
-| [抖音创作者中心](https://creator.douyin.com/creator-micro/content/upload) | `douyin` | 标题最多 30 字。选择封面上传区，避开 AI 参考图。 | 点“暂存离开”等草稿按钮，检查保存提示或返回上传页后新出现的“继续编辑”。 |
-| [B 站创作中心](https://member.bilibili.com/platform/upload/video/frame) | `bilibili` | 标题最多 80 字。使用封面编辑器的默认裁剪，出现个人空间封面同步提示时使用同一张图。 | 点“存草稿”，检查保存提示或草稿管理页。 |
+| [WeChat Channels](https://channels.weixin.qq.com/platform/post/create) | `channels` | Writes the title and description on separate lines. Also fills the optional short title for eligible titles of 6–16 characters. Uses the same image for separate feed and profile covers. | Clicks “保存草稿” and waits for a new message such as “已保存”. |
+| [Douyin](https://creator.douyin.com/creator-micro/content/upload) | `douyin` | Accepts titles up to 30 characters. Uses the cover uploader and avoids the AI reference image field. | Clicks a draft control such as “暂存离开” and checks for a save message or a new “继续编辑” prompt after returning to the upload page. |
+| [Bilibili](https://member.bilibili.com/platform/upload/video/frame) | `bilibili` | Accepts titles up to 80 characters. Uses the default crop and syncs the image to the profile cover if prompted. | Clicks “存草稿” and checks for a save message or a redirect to draft management. |
 
-工具检查表单是否出现新的封面预览，并在保存前回读文案。保存记录反映网页给出的结果，不能证明平台永久保留草稿。平台可能裁剪封面，建议把关键信息放在图片中心。分区、标签、原创声明、AI 标注等请在最终发布前人工复核。
+Before saving, the CLI checks for a new cover preview and reads back the text. A local record reflects the site’s response at that moment. It cannot guarantee how long the platform will retain a draft. Keep important details near the center of your cover to allow for cropping. Before publishing manually, review categories, tags, originality declarations, and AI disclosures.
 
-## 记录和重试
+## Records and retries
 
-登录状态及记录保存在本机 `~/.video-publisher/<profile>/`。浏览器配置包含登录信息，请勿上传、共享或提交。每个平台使用独立的浏览器目录。换账号时使用新的 `--profile`（如 `--profile studio2`），在 login、watch、draft、status 中保持一致。默认使用 `default`。
+The CLI keeps browser profiles and records under `~/.video-publisher/<profile>/`, with a separate browser directory per platform. Browser profiles contain login data. Keep them private and out of version control. To switch accounts, choose a new name with `--profile` (for example, `--profile studio2`) and use it consistently with `login`, `watch`, `draft`, and `status`. The default profile is `default`.
 
-同一配置下按视频内容、封面内容、标题、简介和平台去重。更换内容或文案会创建新任务，不会修改已存草稿。相同任务即使重启也会跳过已处理的平台。
+Within a profile, the CLI identifies each task by the video and cover contents, title, description, and platform. Changing the files or text creates a new task and leaves the existing draft untouched. The CLI remembers previous attempts across restarts.
 
-| 记录 | 处理建议 |
+| CLI status | What to do |
 | --- | --- |
-| 已存草稿 | 去相应创作者后台查看。同一任务即使加 `--retry` 也会跳过成功的平台。 |
-| 失败 | 检查文件、登录状态及页面提示。需要重新扫码时先执行 `login --platform 平台标识`。 |
-| 待核实 | 程序中断或点击后没有可靠回执。先查看实际草稿箱，确认没有保存再重试。 |
+| 已存草稿 (saved) | Check the platform’s web editor. Even with `--retry`, the CLI skips a successful task. |
+| 失败 (failed) | Check the files, login state, and any prompts. Run `login --platform <name>` if you need to sign in again. |
+| 待核实 (unconfirmed) | The run was interrupted or the site did not confirm the save. Check the draft list and retry only if the draft is missing. |
 
 ```bash
 node bin/cli.js status
-# 仅重试抖音。若初次使用了文案 JSON 或参数，重试时也要提供同样的文案。
-node bin/cli.js draft ./inbox/海边日落.mp4 --cover ./inbox/海边日落.jpg \
-  --metadata ./inbox/海边日落.json --platform douyin --retry
+# Retry Douyin only. Provide the same metadata or text flags as in the original run.
+node bin/cli.js draft ./inbox/sunset.mp4 --cover ./inbox/sunset.jpg \
+  --metadata ./inbox/sunset.json --platform douyin --retry
 ```
 
-- 监听模式不会自动重试失败或待核实的任务。已有“继续编辑”提示时请先在后台处理旧草稿，程序不会放弃或覆盖它。
-- 不要并发使用同一账号配置。异常退出留下任务锁时，先确认锁中记录的进程已结束，再移走提示路径中的 `.lock` 文件，保留对应 JSON 记录。
-- 只有本地文件检查通过才会开始上传。即使保存失败，平台也可能保留上传的素材或自动暂存，请在后台确认。
+- Watch mode never retries failed or unconfirmed tasks automatically. If you see “继续编辑” (continue editing), handle the previous draft in the web editor first. The CLI will neither discard nor overwrite it.
+- Avoid concurrent runs with the same account profile. If a crash leaves a lock file, verify that the process ID recorded inside it is no longer running before moving the reported `.lock` file aside. Keep the corresponding JSON record.
+- Uploads start only after local file checks pass. A platform may retain uploaded files or autosave a draft even when the run fails. Check the web editor before retrying.
 
-## 开发与测试
+## Development and testing
 
 ```bash
 npm ci
@@ -96,6 +102,8 @@ npx playwright install chromium
 npm test
 ```
 
-浏览器测试在本地模拟三个创作者页面，拦截网页请求，不需要账号。覆盖文件选择、内嵌页面、Shadow DOM、封面裁剪、草稿回执，以及误触发布、文案或封面丢失、重复执行等保护逻辑。平台入口和控件配置在 `src/platforms.js`，保存流程在 `src/editor.js`，封面逻辑在 `src/covers.js`。
+Browser tests intercept web requests and simulate all three editors locally. No accounts are required. Tests cover file selection, embedded frames, Shadow DOM, cover cropping, and draft confirmations. They also check that the tool avoids publishing, stops if text or a cover disappears, and prevents duplicate uploads.
+
+Platform URLs and controls live in `src/platforms.js`. See `src/editor.js` for the draft workflow and `src/covers.js` for cover handling.
 
 [MIT License](./LICENSE)
