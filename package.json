@@ -1,0 +1,18 @@
+{
+  "name": "video-publisher",
+  "version": "0.1.0",
+  "description": "Stage local videos and covers as drafts in WeChat Channels, Douyin and Bilibili.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "repository": "github:riemann-chow-product/video-publisher",
+  "bin": { "video-publisher": "bin/cli.js" },
+  "scripts": {
+    "start": "node bin/cli.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "playwright": "1.65.1"
+  }
+}
